@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Saved scorecard · Krikbuzz Live</title>
+    <style>
+      @font-face {
+        font-family: Inter;
+        src: url('/inter.woff2');
+      }
+      body {
+        max-width: 720px;
+        padding: 22px;
+        margin: auto;
+        background: #f5f6fb;
+        color: #191b2d;
+        font:
+          16px/1.6 Inter,
+          Arial,
+          sans-serif;
+      }
+      h1 {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 24px;
+      }
+      h2 {
+        font-size: 20px;
+        background: #19183b;
+        color: white;
+        padding: 14px;
+        border-radius: 10px;
+      }
+      table {
+        width: 100%;
+        background: white;
+        border-radius: 10px;
+        padding: 12px;
+        text-align: right;
+      }
+      td,
+      th {
+        padding: 4px;
+      }
+      td:first-child,
+      th:first-child {
+        text-align: left;
+      }
+      a {
+        display: inline-block;
+        margin-top: 22px;
+        color: #5635de;
+        font-weight: bold;
+      }
+    </style>
+  </head>
+  <body>
+    <h1><img width="36" alt="" src="/favicon.svg" />Krikbuzz Live</h1>
+    <p id="note">Offline · Open a match online first to save a scorecard.</p>
+    <main></main>
+    <a href="/">Try reconnecting</a>
+    <script src="/offline.js"></script>
+  </body>
+</html>
