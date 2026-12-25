@@ -1,5 +1,7 @@
 # Krikbuzz Live architecture
 
+This document covers the MERN implementation. The [public demo architecture](edge-demo/ARCHITECTURE.md) describes its Worker, D1 clock and per-connection delivery schedule.
+
 ```mermaid
 flowchart TD
   UI["React client"] -->|REST| API["Express routes"]

@@ -1,11 +1,24 @@
 # Krikbuzz Live
 
+[Open the public demo](https://krikbuzz-live-hrushikesh.antiquecord8.chatgpt.site) · [Deployed code](edge-demo) · [Demo architecture](edge-demo/ARCHITECTURE.md) · [MERN checks](https://github.com/TheJackHacker143/krikbuzz-live/actions/runs/51743894607)
+
 Follow a simulated India–Australia T20, lose your connection, then catch every missed delivery. Pick the next over, compare points with other fans, ask a question about the scorecard or listen to the commentary.
 
 **React · Express · Node.js · MongoDB · native WebSocket**  
 [Architecture](ARCHITECTURE.md) · [Verification](TESTING.md) · [Hinglish walkthrough](WALKTHROUGH.md) · [Mobile view](docs/mobile.png)
 
 ![India batting in the desktop match centre, with the ball feed, Ask and prediction cards](docs/match-centre.png)
+
+The [public test on 25 December](edge-demo/TESTING.md) delivered 150 of 150 messages to 50 browser sockets, with a 682 ms maximum and successful reconnect replay. This is one measured run.
+
+## Which version am I looking at?
+
+| Where | How it works |
+| --- | --- |
+| [Public demo](https://krikbuzz-live-hrushikesh.antiquecord8.chatgpt.site) | [React and Cloudflare Workers with D1](edge-demo/README.md). Uses a 2.65-second match clock, recorded commentary, local intent matching, text moderation and in-tab wicket alerts. The hosted LLM is unconfigured. The score and replay are available to guests. |
+| Repository root | React, Express, Node.js, MongoDB and native WebSockets. This separate MERN build has a two-second simulator, optional Redis, an external model adapter and optional background push. The setup, features and tests below cover this version. |
+
+The [deployed source tree](edge-demo) includes its own setup, test evidence and data model. The included Git bundle preserves the original work from 22 and 25 December. The public branch was uploaded on 25 December.
 
 ## Run locally
 
