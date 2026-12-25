@@ -1,0 +1,38 @@
+{
+  "name": "krikbuzz-live",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.16.0"
+  },
+  "scripts": {
+    "dev": "npm run build && node --env-file-if-exists=.env server/index.js --local",
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "build": "vite build",
+    "test": "node --test test/*.test.mjs",
+    "load": "node --env-file-if-exists=.env test/fanout.mjs",
+    "test:redis": "node --env-file-if-exists=.env --test test/two-hubs.mjs",
+    "check:ai": "node --env-file-if-exists=.env scripts/check-ai.js",
+    "push:keys": "web-push generate-vapid-keys"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.6",
+    "redis": "^5.12.5",
+    "web-push": "^4.0.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "^5.2.5",
+    "lucide-react": "1.31.0",
+    "mongodb-memory-server-core": "^10.4.3",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "vite": "8.0.13"
+  }
+}

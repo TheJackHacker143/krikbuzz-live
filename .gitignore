@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env*
+!.env.example
+data/
+*.log
+.DS_Store
+*.bundle
+*.pem
+*.key
+*.zip
+core
