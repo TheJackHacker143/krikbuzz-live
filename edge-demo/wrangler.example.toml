@@ -1,0 +1,12 @@
+name = "krikbuzz-live"
+main = "server/edge.mjs"
+compatibility_date = "2026-05-15"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "krikbuzz-live"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
