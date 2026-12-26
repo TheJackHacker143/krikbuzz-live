@@ -10,3 +10,5 @@ data/
 *.key
 *.zip
 core
+*.gguf
+kb-cpu/
