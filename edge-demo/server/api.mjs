@@ -1,3 +1,4 @@
+import { configuration, dispatch, subscribe, wake } from './wickets.mjs'
 import { check, field, identify, auth, limit } from './auth.mjs'
 import { ask, blocked, recap } from './ai.mjs'
 import { buckets, nextOver, TICK } from './cricket.mjs'
@@ -90,6 +91,15 @@ export async function handle(req, env, ctx = {}) {
     }
     if (post && ['/api/auth/signup', '/api/auth/login'].includes(path))
       return json(await auth(db, data, path.endsWith('signup'), env))
+    if (post && path === '/api/matches/demo/dispatch-wickets') {
+      check(
+        env.WICKET_WAKE_KEY && req.headers.get('Authorization') === 'Bearer ' + env.WICKET_WAKE_KEY,
+        403,
+        'Invalid scheduler.',
+      )
+      return json(await dispatch(env))
+    }
+    if (get && path === '/api/matches/demo/push') return json(configuration(env))
     const user = await identify(db, req)
     if (post && path === '/api/auth/logout') {
       if (user) await run(db, 'DELETE FROM sessions WHERE digest=?', user.hash)
@@ -169,10 +179,13 @@ export async function handle(req, env, ctx = {}) {
       })
     }
     check(user, 401, 'Sign in to continue.')
+    if (post && route === 'push') return json(await subscribe(env, user, data, seq, ctx))
     if (post && route === 'simulate') {
       check(user.role === 'admin', 403, 'Admin only.')
       await run(db, "UPDATE clock SET epoch=epoch-? WHERE id='demo'", TICK)
       notify('ball')
+      if (configuration(env).key && (await one(db, 'SELECT id FROM wicket_alerts LIMIT 1')))
+        ctx.waitUntil?.(wake(env))
       const updated = await clockFor(db),
         next = head(updated)
       return json({ ball: (await range(db, updated, next - 1, next))[0] })

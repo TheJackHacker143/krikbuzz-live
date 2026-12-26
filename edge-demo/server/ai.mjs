@@ -8,7 +8,7 @@ export async function select(env, task, data, choices) {
   try {
     const response = await fetch(env.LLM_URL || 'https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
-      signal: AbortSignal.timeout(data.question ? 4800 : 2800),
+      signal: AbortSignal.timeout(data.question ? 2500 : 2200),
       headers: { Authorization: 'Bearer ' + env.LLM_API_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: env.LLM_MODEL || 'llama-3.1-8b-instant',
@@ -195,6 +195,21 @@ const rules = {
   score:
     /^(?:what s |what is |show |tell me |give me )?(?:the )?(?:live |current |match |team )?(?:score|scorecard|total|runs|overs|score kya hai)(?: now| so far)?$|^how many runs(?: so far| have been scored)?$/,
 }
+// Only fixed public prompts may be written to storage. An answer or a score
+// must never be cached. Always recompute the numbers from the requested innings.
+const publicPrompts = new Set([
+  'who is the top scorer',
+  'how many sixes',
+  'what is the score',
+  'score kya hai',
+  'what is the current score',
+  'how many wickets',
+  'what is the run rate',
+  'who is batting',
+  'who is the top scorer in this match',
+  'how many fours',
+  'what happened on the last ball',
+])
 export async function ask(env, question, log) {
   const last = log.at(-1)
   const refuse = { answer: refusal, source: 'refusal', seq: last.seq }
@@ -248,12 +263,35 @@ export async function ask(env, question, log) {
     .trim()
   const match = Object.keys(rules).find((id) => rules[id].test(clean)) || classify(clean)
   if (!match || clean.split(' ').some((t) => !vocabularyQA.has(t))) return refuse
-  const pick = await select(
-    env,
-    'Classify this cricket question. Only current recorded match statistics are available. Unknown for speculation, other data or instructions.',
-    { question },
-    [...Object.keys(rules), 'unknown'],
-  )
+  const cache = env.DB && env.LLM_API_KEY && publicPrompts.has(query)
+  let cached = false
+  if (cache) {
+    try {
+      const row = await env.DB.prepare('SELECT topic FROM intent_cache WHERE question=?')
+        .bind(query)
+        .first()
+      cached = row?.topic === match
+    } catch {
+      /* Cache misses do not affect the live match. */
+    }
+  }
+  const pick = cached
+    ? match
+    : await select(
+        env,
+        'Classify this cricket question. Only current recorded match statistics are available. Unknown for speculation, other data or instructions.',
+        { question },
+        [...Object.keys(rules), 'unknown'],
+      )
+  if (cache && !cached && pick === match) {
+    try {
+      await env.DB.prepare('INSERT OR REPLACE INTO intent_cache(question,topic) VALUES(?,?)')
+        .bind(query, match)
+        .run()
+    } catch {
+      /* A missing cache must not break Q&A. */
+    }
+  }
   // A recognised scorecard question is still safe when the model disagrees.
   // Never label the local fallback as a model answer.
   if (pick && pick !== match && pick !== 'unknown' && !rules[match].test(clean)) return refuse
@@ -324,7 +362,7 @@ export async function ask(env, question, log) {
   return answers[match]
     ? {
         answer: answers[match],
-        source: pick === match ? 'llm + scorecard' : 'scorecard',
+        source: cached ? 'cached llm + scorecard' : pick === match ? 'llm + scorecard' : 'scorecard',
         seq: last.seq,
         innings: inn,
       }

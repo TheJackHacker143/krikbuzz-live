@@ -7,6 +7,8 @@ export function open(path = ':memory:') {
   raw.exec('BEGIN IMMEDIATE')
   if (!raw.prepare("SELECT 1 FROM sqlite_master WHERE name='clock'").get())
     raw.exec(readFileSync(new URL('schema.sql', import.meta.url), 'utf8'))
+  if (!raw.prepare("SELECT 1 FROM sqlite_master WHERE name='wicket_alerts'").get())
+    raw.exec(readFileSync(new URL('alerts.sql', import.meta.url), 'utf8'))
   raw.exec('COMMIT')
   function prepare(sql, args = []) {
     const q = raw.prepare(sql)
