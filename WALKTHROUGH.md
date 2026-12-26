@@ -11,6 +11,10 @@
 3. **AI ka guardrail.** `inference.mjs` model ko sirf us ball ke allowed phrases se line banane deta hai. 247 lines pehle generate hoti hain. Live Ask mein topic milta hai, jaise top scorer. Model ke likhe numbers screen par nahi jaate. `edge-demo/src/stats.js` batter ke runs jodta hai. Agar model busy hai, source label scorecard dikhata hai. Unsupported sawaal par refusal milta hai.
 4. **Bug jo mila.** Hosting par /offline.html redirect ho kar /offline banta tha. Browser offline navigation ke liye redirected response reject kar raha tha. Service worker ab HTML ko fresh response mein cache karta hai. Regression test do baar offline reload check karta hai.
 
+**Model so gaya toh?** Score aur replay D1 se chalte rehte hain. Common sawaal ka verified topic save hota hai. Har request mein latest balls se runs calculate hote hain. Unsupported sawaal par app guess nahi karta.
+
+**Tab band hai toh?** Sign-in ke baad fan 10 minute ki permission deta hai. Node timer ko sirf agle wake-up ka time milta hai. Worker database se wicket confirm karta hai aur us device ka last sequence update karta hai. Encrypted push ko service worker dikhata hai. Browser permission aur network par final delivery depend karti hai.
+
 **Practice.** Khud test chalao. Bina notes dekhe explain karo ki wide par score badhta hai, legal ball count kyun nahi badhta, aur usi wide par prediction lock kaise lagta hai. AI assistance aur apni testing ke baare mein honestly batao.
 
 **Neeche ka walkthrough MERN version ka hai.** Isko laptop se run karo. Root ke `server` folder mein Express, MongoDB transactions aur JWT hain. Dono ka API contract same hai. Interview mein jis version ka demo do, usi ke files kholo. Public site ki latency ko CI ke local test results se alag batao.

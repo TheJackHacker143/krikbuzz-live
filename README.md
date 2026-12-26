@@ -11,13 +11,13 @@ Follow a simulated India–Australia T20, lose your connection, then catch every
 
 The [public retest on 26 December](edge-demo/TESTING.md) delivered all 200 messages to 50 WebSockets in sequence. The estimated maximum was 184 ms. A reconnect from delivery 135520 returned the two missed balls, then the next two live ones. These measurements describe one test run.
 
-**Review the live build** in [edge-demo](edge-demo). Start with [the replay algorithm](edge-demo/server/db.mjs), [the WebSocket hub](edge-demo/server/feed.mjs) and [the inference guide](INFERENCE.md). To run the live build's 22 tests from the repository root, use `cd edge-demo`, `npm ci` and `npm test`.
+**Review the live build** in [edge-demo](edge-demo). Start with [the replay algorithm](edge-demo/server/db.mjs), [the WebSocket hub](edge-demo/server/feed.mjs) and [the inference guide](INFERENCE.md). To run the live build's 27 tests from the repository root, use `cd edge-demo`, `npm ci` and `npm test`.
 
 ## Which version am I looking at?
 
 | Where | How it works |
 | --- | --- |
-| [Public demo](https://krikbuzz-live-hrushikesh.antiquecord8.chatgpt.site) | [React and Cloudflare Workers with D1](edge-demo/README.md). Uses a 2.65-second clock and [SmolLM2](INFERENCE.md). Each of the 247 fixture deliveries has a constrained, precomputed model call. Live questions and secondary moderation use a separate Node CPU service with local fallbacks. Wicket alerts need an open tab. The score and replay are available to guests. |
+| [Public demo](https://krikbuzz-live-hrushikesh.antiquecord8.chatgpt.site) | [React and Cloudflare Workers with D1](edge-demo/README.md). Uses a 2.65-second clock and [SmolLM2](INFERENCE.md). Each of the 247 fixture deliveries has a constrained, precomputed model call. Live questions and secondary moderation use a separate Node CPU service with local fallbacks. Guests can enable open-tab alerts. Signed-in fans can opt into 10 minutes of background Web Push on a supported device. The score and replay are available to guests. |
 | Repository root | React, Express, Node.js, MongoDB and native WebSockets. This separate MERN build has a two-second simulator, optional Redis, an external model adapter and optional background push. The setup, features and tests below cover this version. |
 
 The [deployed source tree](edge-demo) includes its own setup, test evidence and data model. Development began locally on 22 December. The public branch was uploaded on 25 December. The 26 December changes add the model service, improve replay and repair offline reloads. Public Git history starts on 25 December.
@@ -87,7 +87,7 @@ Copy `.env.example` to `.env` for local custom settings. In production use the h
 
 - **22 Dec** — ChatGPT/Codex assisted with the original scorecard, simulator, visual assets, offline commentary, UI, replay design and tests.
 - **25 Dec** — ChatGPT/Codex adapted the project to MERN, split the React components, implemented MongoDB transactions, Web Push and the provider checks, ran local tests and prepared the documentation.
-- **26 Dec** — ChatGPT/Codex helped isolate the offline redirect failure, implement and test the replay optimisation, integrate SmolLM2, run public API and WebSocket checks, and update these notes.
+- **26 Dec** — ChatGPT/Codex helped isolate the offline redirect failure, implement and test the replay optimisation, integrate SmolLM2, add topic caching and time-limited background push, run public API and WebSocket checks, and update these notes.
 - **At runtime** — the configured provider receives only the necessary delivery phrases, a question, a chat message or computed highlights. No user email, password or token is part of those prompts. The provider sees message text, so avoid sharing private information in chat. Model failure leaves a local scorecard, recorded commentary and a narrower moderation filter.
 - **Review** — read [the walkthrough](WALKTHROUGH.md), run the tests and explain the trade-offs in your own words. Local test results do not establish deployed uptime or live provider quality.
 
