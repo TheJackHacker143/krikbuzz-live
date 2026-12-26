@@ -1,5 +1,13 @@
 # Verification record
 
+## Additional checks on 26 December 2026
+
+The updated local suite passed 27/27. Five new tests cover protected subscription and dispatch endpoints, encrypted payloads and concurrent duplicate suppression, expired devices and HTTP 410, changing scores while the model sleeps, and service-worker notification tags. The push tests use throwaway device keys and an intercepted transport. They do not measure delivery on a particular phone.
+
+Local fan-out delivered 200 messages to 50 sockets. The observed p95 was 206 ms and maximum was 228 ms. Reconnect handed off to live updates in order.
+
+For a device check on HTTPS, sign in, open the bell, select **Notify for 10 minutes** and grant permission. Close the match tab while keeping push enabled in the browser. Check the OS notification at the next wicket. Reopen the match and stop background alerts. For offline testing, load a match online first, then disconnect, reload and compare the saved ball number with the last received snapshot.
+
 ## Public retest on 26 December 2026
 
 The public deployment runs the Worker code in this directory. The root MERN test suite runs separately. Neither suite is the organiser’s hidden evaluation.

@@ -59,7 +59,7 @@ The public Worker uses a D1 binding called DB. Changes to a local .env do not af
 | M7 | Loading, empty and retry states, keyboard focus, named controls, semantic score tables, mobile navigation | Browser permissions and voice support vary. |
 | G1 | Two Node hubs and Redis publication covered by a local integration test | Hosted Worker uses D1 and per-connection scheduled release. |
 | G2 | Completed innings report with exactly three highlights under Analysis | The local report uses recorded totals. Optional model selects the report wording. |
-| Bonus | Offline PWA scorecard, voice input, read-aloud commentary and opt-in wicket notifications | Alerts need an active match tab. There is no closed-tab Web Push service. |
+| Bonus | Offline PWA scorecard, voice input, read-aloud commentary and opt-in wicket notifications | Guests can use open-tab alerts. Sign in, open the bell and choose **Notify for 10 minutes** to opt into Web Push. Device settings and browser support affect delivery. |
 
 ## API
 
@@ -85,8 +85,16 @@ Additional GET routes under /api/matches/demo are state, time, chat, predictions
 ## Deployment options
 
 - **Node and Docker** — Build with `docker build -t krikbuzz .` and run `docker run --rm -p 3000:3000 -v krikbuzz-data:/data krikbuzz`. Use an always-on host with HTTPS, WebSocket upgrades and persistent storage. A Docker Compose definition for two local hubs is in deploy/compose.yaml.
-- **Worker and D1** — The public deployment uses the edge function in server/edge.mjs and a React page wrapper. To self-host the Vite client, create a D1 database, copy wrangler.example.toml to wrangler.toml, set the binding ID, apply server/schema.sql exactly once on a new database, build the UI and deploy with Wrangler. The example exports a static asset fallback. Keep your real config out of Git.
+- **Worker and D1** — The public deployment uses the edge function in server/edge.mjs and a React page wrapper. To self-host the Vite client, create a D1 database, copy wrangler.example.toml to wrangler.toml, set the binding ID, apply server/schema.sql followed by server/alerts.sql exactly once on a new database, build the UI and deploy with Wrangler. The example exports a static asset fallback. Keep your real config out of Git.
 - The hosted preview and standalone server have separate data. For a long-running event, monitor /api/health and actual WS messages, check persistence after restarts and retain service through the judging period. A health response alone cannot prove delivery.
+
+## Background alerts and cold starts
+
+Open the footer’s **Saved scorecard** after watching a ball. A controlling service worker reads the same cached page used for an offline reload. On a first visit, allow the worker to install before disconnecting.
+
+Use a separate VAPID key pair for this deployment. Set VAPID_PRIVATE_JWK to the private P-256 JWK as a single JSON string and VAPID_PUBLIC_KEY to the uncompressed base64url public key. Set WICKET_WAKE_URL to the Node service’s HTTPS /wickets/wake endpoint. Set WICKET_DISPATCH_URL on the Node service to the match server’s HTTPS /api/matches/demo/dispatch-wickets endpoint. Keep the same random WICKET_WAKE_KEY on both servers, at least 32 characters long. Store all secrets in the host environment. See [architecture](ARCHITECTURE.md) for the ten-minute opt-in and the retry policy.
+
+A common prompt can reuse a validated model topic. The API derives the new answer from the latest stored deliveries, even if the CPU service sleeps. An unfamiliar question may use a local classifier or get a refusal. Read the source next to each answer.
 
 ## AI usage log
 
