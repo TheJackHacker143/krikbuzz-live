@@ -1,5 +1,6 @@
 import { fixture, gameOf, nextOver, slotOf, size, TICK, bucket, points } from './cricket.mjs'
 import { commentary } from './ai.mjs'
+import { lines } from './generated.mjs'
 import { cachedCall } from './calls.mjs'
 export const stmt = (db, sql, ...args) => (args.length ? db.prepare(sql).bind(...args) : db.prepare(sql))
 export const all = async (db, ...args) => (await stmt(db, ...args).all()).results
@@ -69,21 +70,43 @@ export async function scheduled(db, clock, after, until) {
     after,
     until,
   )
-  return rows.map(({ seq, data, ai }) => {
-    const b = JSON.parse(data)
-    return {
-      ...b,
-      seq,
-      type: 'ball',
-      matchId: 'demo',
-      game: gameOf(seq),
-      timestamp: clock.epoch + seq * TICK,
-      commentary: ai || cachedCall(b, seq),
-      source: ai ? 'llm' : 'offline-library',
-      next: nextOver(seq),
-    }
-  })
+  return rows.map(({ seq, data, ai }) => delivery(clock, seq, JSON.parse(data), ai))
 }
+
+function delivery(clock, seq, ball, ai) {
+  const generated = lines[slotOf(seq)]
+  return {
+    ...ball,
+    seq,
+    type: 'ball',
+    matchId: 'demo',
+    game: gameOf(seq),
+    timestamp: clock.epoch + seq * TICK,
+    commentary: ai || generated || cachedCall(ball, seq),
+    source: ai ? 'llm' : generated ? 'llm-cache' : 'offline-library',
+    next: nextOver(seq),
+  }
+}
+
+// The stored match loops every fixture.length balls. For a long absence,
+// read those immutable rows once, then expand the absolute sequence in chunks.
+// The snapshot never includes the pre-allocated, unreleased slots.
+export async function historyReader(db, clock, since, to) {
+  const end = Math.min(to, head(clock), clock.written)
+  if (end - since <= size) return (after, until) => range(db, clock, after, Math.min(until, end))
+  const rows = await all(db, 'SELECT slot,data,ai FROM deliveries ORDER BY slot')
+  if (rows.length !== size || rows.some((row, i) => row.slot !== i)) throw Error('Incomplete fixture')
+  const slots = rows.map((row) => ({ ball: JSON.parse(row.data), ai: row.ai }))
+  return (after, until) => {
+    const page = []
+    for (let seq = after + 1; seq <= Math.min(until, end); seq++) {
+      const { ball, ai } = slots[slotOf(seq)]
+      page.push(delivery(clock, seq, ball, ai))
+    }
+    return page
+  }
+}
+
 export const current = (db, clock, seq = head(clock)) => range(db, clock, seq - slotOf(seq) - 1, seq)
 
 export async function settle(db, seq) {
@@ -136,7 +159,7 @@ export const recentChat = async (db) =>
 
 // Cache each generated line once per fixture slot. Failure cannot delay a delivery.
 export async function enrich(env, seq) {
-  if (!env.LLM_API_KEY) return
+  if (!env.LLM_API_KEY || lines[slotOf(seq)]) return
   const db = env.DB,
     slot = slotOf(seq),
     now = Date.now()

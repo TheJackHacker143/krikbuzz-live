@@ -8,6 +8,7 @@ import {
   head,
   clockFor,
   range,
+  historyReader,
   current,
   settle,
   ranking,
@@ -16,6 +17,21 @@ import {
   nowSQL,
   enrich,
 } from './db.mjs'
+
+// Wake a sleeping CPU provider on an actual visit, never on a background timer.
+// The scorecard is sent without awaiting this request. One request per isolate.
+let lastWarmup = 0
+function prepareModel(env, ctx) {
+  if (env.LLM_MODEL !== 'SmolLM2-135M-Instruct' || !env.LLM_URL || !env.LLM_API_KEY) return
+  if (Date.now() - lastWarmup < 5 * 60000) return
+  lastWarmup = Date.now()
+  const endpoint = new URL('/health', env.LLM_URL)
+  ctx.waitUntil?.(
+    fetch(endpoint, { signal: AbortSignal.timeout(24000) })
+      .then((r) => r.body?.cancel())
+      .catch(() => {}),
+  )
+}
 
 const json = (value, status = 200) =>
   Response.json(value, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -33,7 +49,8 @@ async function parse(req) {
   return data
 }
 // Keep memory bounded for fans returning after a long absence.
-function replay(db, clock, since, to) {
+async function replay(db, clock, since, to) {
+  const read = await historyReader(db, clock, since, to)
   const enc = new TextEncoder()
   let first = true
   return new Response(
@@ -47,7 +64,7 @@ function replay(db, clock, since, to) {
           c.close()
           return
         }
-        const rows = await range(db, clock, since, Math.min(to, since + 256))
+        const rows = await read(since, since + 256)
         if (!rows.length) throw Error('Incomplete delivery log')
         c.enqueue(enc.encode((first ? '' : ',') + JSON.stringify(rows).slice(1, -1)))
         first = false
@@ -102,8 +119,9 @@ export async function handle(req, env, ctx = {}) {
       })
     }
     if (get && route === 'time') return json({ seq, serverTime: Date.now() })
-    if (get && route === 'balls') return replay(db, clock, cursor(q.get('since')), seq)
+    if (get && route === 'balls') return await replay(db, clock, cursor(q.get('since')), seq)
     if (get && route === 'state') {
+      prepareModel(env, ctx)
       await settle(db, seq)
       const [balls, leaderboard, chat, picks] = await Promise.all([
         current(db, clock, seq),

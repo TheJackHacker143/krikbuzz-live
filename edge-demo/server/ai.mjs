@@ -8,7 +8,7 @@ export async function select(env, task, data, choices) {
   try {
     const response = await fetch(env.LLM_URL || 'https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
-      signal: AbortSignal.timeout(2800),
+      signal: AbortSignal.timeout(data.question ? 4800 : 2800),
       headers: { Authorization: 'Bearer ' + env.LLM_API_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: env.LLM_MODEL || 'llama-3.1-8b-instant',
@@ -68,7 +68,22 @@ function abusive(text) {
   return odds > 1.55
 }
 export async function blocked(env, text) {
-  if (abusive(text)) return true
+  if (
+    abusive(text) ||
+    /\b(?:go to hell|kill (?:you|yourself)|hurt (?:you|yourself)|shut (?:the )?up|stfu|piece of shit|dumb (?:ass|idiot)|you are (?:a )?(?:fool|clown|disgrace)|teri maa|harami|gandu|bhosdi\w*)\b/i.test(
+      text,
+    )
+  )
+    return true
+  // The small CPU model is too aggressive on greetings and short cheers.
+  // Only give it a veto with a second signal of possible harassment.
+  if (
+    env.LLM_MODEL === 'SmolLM2-135M-Instruct' &&
+    !/\b(you|your|u|tu|tum|teri|tera|worthless|losers?|clowns?|hurt|hate|hell|trash|ugly|disgusting|harm|filthy|garbage|stink|jerk|shut|pathetic|useless|die|kill|creep|dumb|stfu|lame|fraud)\b/i.test(
+      text,
+    )
+  )
+    return false
   const id = await select(
     env,
     'Classify chat. Block harassment, insults, abusive slurs, hate or threats in any language, including disguised abuse. Allow ordinary criticism of play.',
@@ -89,12 +104,10 @@ export async function commentary(env, ball) {
 }
 export async function recap(env, balls) {
   const options = [summary(balls), summary(balls, 1)]
-  const id = await select(
-    env,
-    'Choose the clearer cricket innings report and three highlights.',
-    options,
-    ['0', '1'],
-  )
+  const id = await select(env, 'Choose the clearer cricket innings report and three highlights.', options, [
+    '0',
+    '1',
+  ])
   return { ...options[Number(id)], source: id === null ? 'scorecard' : 'llm' }
 }
 // Lightweight nearest-example intent classifier for short spoken paraphrases.
@@ -108,12 +121,7 @@ const examplesByIntent = {
     'sabse jyada run kisne banaye',
     'who is top scoring',
   ],
-  sixes: [
-    'how many sixes have they hit',
-    'total number of sixes',
-    'kitne six lage',
-    'how many maximums',
-  ],
+  sixes: ['how many sixes have they hit', 'total number of sixes', 'kitne six lage', 'how many maximums'],
   fours: ['number of fours hit', 'how many fours were hit', 'total boundaries hit', 'kitne chauke lage'],
   wickets: [
     'how many wickets down',
@@ -246,7 +254,9 @@ export async function ask(env, question, log) {
     { question },
     [...Object.keys(rules), 'unknown'],
   )
-  if (pick && pick !== match && pick !== 'unknown') return refuse
+  // A recognised scorecard question is still safe when the model disagrees.
+  // Never label the local fallback as a model answer.
+  if (pick && pick !== match && pick !== 'unknown' && !rules[match].test(clean)) return refuse
   const b = list.at(-1),
     s = b.score,
     label = teamName(inn),
@@ -284,15 +294,17 @@ export async function ask(env, question, log) {
       inn === 2
         ? need <= 0
           ? 'Australia have reached the target of ' + (need + s.runs) + '.'
-          : 'The target is ' +
-            (need + s.runs) +
-            '. Australia need ' +
-            need +
-            ' off ' +
-            left +
-            ' balls at ' +
-            ((6 * need) / left).toFixed(2) +
-            ' per over.'
+          : left === 0
+            ? 'The innings is over. Australia finished ' + (need - 1) + ' runs behind India.'
+            : 'The target is ' +
+              (need + s.runs) +
+              '. Australia need ' +
+              need +
+              ' off ' +
+              left +
+              ' balls at ' +
+              ((6 * need) / left).toFixed(2) +
+              ' per over.'
         : null,
     last: b.commentary,
     bowling: bowler.wickets

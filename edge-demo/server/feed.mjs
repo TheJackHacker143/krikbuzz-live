@@ -1,4 +1,15 @@
-import { clockFor, scheduled, range, head, chatSince, one, settle, ranking, enrich } from './db.mjs'
+import {
+  clockFor,
+  scheduled,
+  range,
+  historyReader,
+  head,
+  chatSince,
+  one,
+  settle,
+  ranking,
+  enrich,
+} from './db.mjs'
 import { TICK } from './cricket.mjs'
 
 // One pump per Node process, or one per edge socket (no cross-request I/O).
@@ -185,10 +196,13 @@ export function createFeed(env, interval = 480) {
         chatId = (await one(db, 'SELECT COALESCE(MAX(id),0) AS id FROM messages')).id
       if (env.EDGE) startEdge(clock, to).catch(fail)
       else if (!timer && !busy) tick()
+      const read = await historyReader(db, clock, last, to)
       while (!closed && last < to) {
-        const rows = await range(db, clock, last, Math.min(to, last + 128))
+        const rows = await read(last, last + 128)
         if (!rows.length) throw Error('No stored deliveries')
         for (const b of rows) write(b)
+        // Yield on long backfills so other sockets and close events can run.
+        if (last < to) await new Promise((resolve) => setTimeout(resolve, 0))
         while (!closed && socket.bufferedAmount > 512000) await new Promise((r) => setTimeout(r, 20))
       }
       if (chatCursor != null)
