@@ -131,6 +131,44 @@ async function infer(data) {
   }
   throw Error('Unsupported request')
 }
+// The match clock belongs to D1. This process owns just one wake-up timer.
+// It only runs while fans have opted into a finite notification window.
+const wakeKey = process.env.WICKET_WAKE_KEY
+const dispatchURL = process.env.WICKET_DISPATCH_URL
+const timersEnabled = Boolean(wakeKey?.length >= 32 && dispatchURL?.startsWith('https://'))
+let wakeTimer
+let pendingWake = Infinity
+
+function wakeAt(timestamp) {
+  if (!timersEnabled || !Number.isFinite(timestamp) || timestamp >= pendingWake) return
+  clearTimeout(wakeTimer)
+  pendingWake = timestamp
+  wakeTimer = setTimeout(checkWickets, Math.max(100, timestamp - Date.now()))
+}
+
+let failures = 0
+async function checkWickets() {
+  pendingWake = Infinity
+  try {
+    const response = await fetch(dispatchURL, {
+      method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(12000),
+      headers: { Authorization: 'Bearer ' + wakeKey },
+    })
+    if (!response.ok) throw Error('Dispatch unavailable')
+    const { nextAt } = await response.json()
+    failures = 0
+    // null means the last subscription expired or was cancelled.
+    if (nextAt) wakeAt(nextAt)
+  } catch {
+    failures++
+    if (failures <= 3) wakeAt(Date.now() + 1500 * failures)
+  }
+}
+// Recover active alerts after a deploy without depending on an open browser.
+if (timersEnabled) wakeAt(Date.now() + 1000)
+
 // One small CPU context. Under load return immediately so the caller can fall back.
 let busy = false
 createServer(async (req, res) => {
@@ -139,7 +177,14 @@ createServer(async (req, res) => {
     res.end(JSON.stringify(data))
   }
   if (req.method === 'GET' && req.url === '/health')
-    return send(200, { status: 'ok', model: 'SmolLM2-135M-Instruct' })
+    return send(200, { status: 'ok', model: 'SmolLM2-135M-Instruct', wicketTimers: timersEnabled })
+  if (req.method === 'POST' && req.url === '/wickets/wake') {
+    if (!timersEnabled || req.headers.authorization !== 'Bearer ' + wakeKey)
+      return send(401, { error: 'Unauthorized' })
+    failures = 0
+    wakeAt(Date.now())
+    return send(202, { scheduled: true })
+  }
   if (req.url !== '/v1/chat/completions' || req.method !== 'POST') return send(404, { error: 'Not found' })
   if (req.headers.authorization !== 'Bearer ' + key) return send(401, { error: 'Unauthorized' })
   try {
