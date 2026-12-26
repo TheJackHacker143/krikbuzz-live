@@ -1,11 +1,25 @@
-const cacheName = 'kb-v2'
+const cacheName = 'kb-v3'
+// On the public host /offline.html redirects to /offline. A redirected
+// response cannot be used directly as the response to a navigation.
+async function cacheOfflinePage(cache) {
+  const page = await fetch('/offline.html', { cache: 'reload' })
+  if (!page.ok || new URL(page.url).origin !== self.location.origin)
+    throw new Error('Offline scorecard is unavailable')
+  const html = await page.text()
+  if (!html.includes('offline.js')) throw new Error('Unexpected offline page')
+  await cache.put(
+    '/offline.html',
+    new Response(html, {
+      headers: { 'Content-Type': 'text/html; charset=utf-8' },
+    }),
+  )
+}
 self.addEventListener('install', (e) =>
   e.waitUntil(
     (async () => {
       const cache = await caches.open(cacheName)
       await cache.addAll([
         '/',
-        '/offline.html',
         '/offline.js',
         '/icon-192.png',
         '/icon-512.png',
@@ -14,6 +28,7 @@ self.addEventListener('install', (e) =>
         '/favicon.svg',
         '/manifest.webmanifest',
       ])
+      await cacheOfflinePage(cache)
       const html = await (await cache.match('/')).text()
       const assets = [...html.matchAll(/(?:src|href)="(\/[^"]+\.(?:css|js))"/g)].map((m) => m[1])
       await Promise.allSettled(assets.map((url) => cache.add(url)))
@@ -21,7 +36,14 @@ self.addEventListener('install', (e) =>
     })(),
   ),
 )
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))
+self.addEventListener('activate', (e) =>
+  e.waitUntil(
+    (async () => {
+      await caches.delete('kb-v2')
+      await self.clients.claim()
+    })(),
+  ),
+)
 self.addEventListener('fetch', (e) => {
   const request = e.request,
     url = new URL(request.url)
