@@ -21,7 +21,7 @@ import {
   LoaderCircle,
   MessageCircle,
 } from 'lucide-react'
-import { request, base, useLive } from './live.js'
+import { request, base, useLive, read, save } from './live.js'
 import Diagnostics from './Diagnostics.jsx'
 import { Hero, Match } from './Match.jsx'
 import { teamName } from './stats.js'
@@ -153,30 +153,113 @@ function Account({ live, close }) {
     </Modal>
   )
 }
-function Alerts({ live, close }) {
+function Alerts({ live, close, login }) {
   const [err, error] = useState('')
-  async function toggle() {
-    if (live.alert) {
-      live.alerts(false)
-      close()
-      return
-    }
+  const [busy, setBusy] = useState(false)
+  const [key, setKey] = useState(null)
+  const [expiry, setExpiry] = useState(read('pushUntil') || 0)
+  const [note, setNote] = useState('')
+  const active = expiry > Date.now()
+  const supported = 'PushManager' in window && 'serviceWorker' in navigator && 'Notification' in window
+  useEffect(() => {
+    if (supported)
+      request(base + 'push')
+        .then((c) => setKey(c.key || undefined))
+        .catch(() => error('Background service unavailable. Try again.'))
+  }, [supported])
+  useEffect(() => {
+    if (!active) return
+    const timer = setTimeout(() => {
+      setExpiry(0)
+      setNote('Alerts have ended.')
+    }, expiry - Date.now())
+    return () => clearTimeout(timer)
+  }, [expiry, active])
+  async function permission() {
     if (!('Notification' in window) || !('serviceWorker' in navigator))
-      return error('Browser notifications are unavailable here.')
+      throw Error('Browser notifications are unavailable here.')
     if ((await Notification.requestPermission()) !== 'granted')
-      return error('Allow notifications in browser settings to get wicket alerts.')
-    live.alerts(true)
-    close()
+      throw Error('Allow notifications in browser settings to get wicket alerts.')
+  }
+  async function toggle(background) {
+    error('')
+    setNote('')
+    setBusy(true)
+    try {
+      if (!background) {
+        if (!live.alert) await permission()
+        live.alerts(!live.alert)
+        return
+      }
+      if (!active) await permission()
+      const registration = await navigator.serviceWorker.getRegistration()
+      if (!registration?.active)
+        throw Error('Reload the match and try again when the offline scorecard is ready.')
+      const manager = registration.pushManager
+      let device = await manager.getSubscription()
+      if (active) {
+        if (device) {
+          if (live.session)
+            await request(base + 'push', { remove: true, endpoint: device.endpoint }).catch(() => {})
+          await device.unsubscribe()
+        }
+        save('pushUntil', 0)
+        setExpiry(0)
+        setNote('Background alerts are off.')
+        return
+      }
+      if (!device) {
+        const raw = atob(key.replace(/-/g, '+').replace(/_/g, '/'))
+        device = await manager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0)),
+        })
+      }
+      const result = await request(base + 'push', device.toJSON())
+      save('pushUntil', result.expires)
+      setExpiry(result.expires)
+      setNote(
+        result.ready
+          ? 'Background alerts are on.'
+          : 'Starting the alert service. The first wicket may be delayed.',
+      )
+    } catch (e) {
+      error(e.message || 'Check notification permissions and try again.')
+    } finally {
+      setBusy(false)
+    }
   }
   return (
     <Modal close={close}>
       <BellRing color="var(--purple)" size={32} />
       <h2>Wicket alerts</h2>
-      <p>Get a browser notification when a wicket falls while this match is open.</p>
-      {err && <p role="alert">{err}</p>}
-      <button className="primary" onClick={toggle}>
-        {live.alert ? 'Turn off alerts' : 'Turn on alerts'}
+      <p>Get a notification at each wicket while this match is open.</p>
+      <button className="primary" disabled={busy} onClick={() => toggle(false)}>
+        {live.alert ? 'Turn off open-tab alerts' : 'Notify while open'}
       </button>
+      <h3>After you close the tab</h3>
+      <p>
+        {active
+          ? 'Enabled until ' + new Date(expiry).toLocaleTimeString()
+          : supported
+            ? 'Get wicket alerts on this device for 10 minutes. You can stop them here anytime.'
+            : 'Use a browser with Web Push support to receive background alerts.'}
+      </p>
+      {supported &&
+        (live.session || active ? (
+          <button className="primary" disabled={busy || (!active && !key)} onClick={() => toggle(true)}>
+            {busy ? 'Please wait…' : active ? 'Stop background alerts' : 'Notify for 10 minutes'}
+          </button>
+        ) : (
+          <button className="primary" onClick={login}>
+            Sign in for background alerts
+          </button>
+        ))}
+      {supported && !active && key === undefined && (
+        <p>Background alerts are unavailable on this server.</p>
+      )}
+      {note && <p role="status">{note}</p>}
+      {err && <p role="alert">{err}</p>}
     </Modal>
   )
 }
@@ -235,9 +318,7 @@ function Ask({ model }) {
         <span
           className="ai"
           title={
-            model
-              ? 'Language model with scorecard checks'
-              : 'Local intent matching with scorecard checks'
+            model ? 'Language model with scorecard checks' : 'Local intent matching with scorecard checks'
           }
         >
           {model ? 'AI' : 'Local'}
@@ -336,8 +417,8 @@ function Predict({ live, login }) {
       </div>
       {help && (
         <p className="rules">
-          Pick once before the first ball. Earn 10 points for an exact pick, 3 for a neighbouring bucket
-          and 0 otherwise. Extras count too.
+          Pick once before the first ball. Earn 10 points for an exact pick, 3 for a neighbouring bucket and
+          0 otherwise. Extras count too.
         </p>
       )}
       <p>
@@ -371,9 +452,7 @@ function Predict({ live, login }) {
         )}
         {!mine && (
           <span>
-            {next.start === b.seq + 1
-              ? 'Locks next ball'
-              : 'Locks in ' + (next.start - b.seq) + ' balls'}
+            {next.start === b.seq + 1 ? 'Locks next ball' : 'Locks in ' + (next.start - b.seq) + ' balls'}
           </span>
         )}
       </div>
@@ -522,7 +601,7 @@ export default function App() {
           </nav>
           <div className="account">
             <button className="icon" onClick={() => setModal('alerts')} aria-label="Wicket alerts">
-              {live.alert ? <BellRing color="var(--purple)" /> : <Bell />}
+              {live.alert || read('pushUntil') > Date.now() ? <BellRing color="var(--purple)" /> : <Bell />}
             </button>
             <button className="signin" onClick={login}>
               <UserRound size={17} />
@@ -550,8 +629,7 @@ export default function App() {
             <Hero balls={live.balls} status={live.status} />
             {live.status === 'Offline' && (
               <p className="error">
-                Saved scorecard · Last ball at{' '}
-                {new Date(live.balls.at(-1).timestamp).toLocaleTimeString()}.
+                Saved scorecard · Last ball at {new Date(live.balls.at(-1).timestamp).toLocaleTimeString()}.
               </p>
             )}
             <div className="grid">
@@ -597,6 +675,9 @@ export default function App() {
             </div>
             <footer>
               Krikbuzz Live · Simulated T20 <Diagnostics />
+              <a href="/offline.html?saved=1" style={{ color: 'var(--purple)' }}>
+                Saved scorecard
+              </a>
               <span>
                 Match #{live.balls.at(-1).game} · Ball #{live.balls.at(-1).seq}
               </span>
@@ -605,7 +686,7 @@ export default function App() {
         )}
       </main>
       {modal === 'account' && <Account {...{ live, close }} />}
-      {modal === 'alerts' && <Alerts {...{ live, close }} />}
+      {modal === 'alerts' && <Alerts {...{ live, close, login }} />}
     </>
   )
 }
