@@ -2,7 +2,16 @@
 
 ## Public link aur MERN code ka farq
 
-[Public demo](https://krikbuzz-live-hrushikesh.antiquecord8.chatgpt.site) dikhate waqt `edge-demo` folder kholo. React dono versions mein hai. Public request `edge-demo/server/edge.mjs` mein jaati hai. Cloudflare Worker aur D1 database iska backend hain. `server/db.mjs` mein clock ka start time aur 2,650 ms ka interval current sequence decide karte hain. Replay mein pichhle sequence ke baad ki deliveries milti hain. `server/feed.mjs` aage ki balls padhta hai aur unko scheduled time par bhejta hai. `server/auth.mjs` mein opaque Bearer tokens hain. Public Ask stored stats aur local matching use karta hai. Live LLM key configured nahi hai. Tab khula ho tab wicket alerts milte hain.
+[Public demo](https://krikbuzz-live-hrushikesh.antiquecord8.chatgpt.site) dikhate waqt `edge-demo` folder kholo. React dono versions mein hai. Public request `edge-demo/server/edge.mjs` mein jaati hai. Cloudflare Worker aur D1 database iska backend hain. `server/db.mjs` mein clock ka start time aur 2,650 ms ka interval current sequence decide karte hain. Replay mein pichhle sequence ke baad ki deliveries milti hain. `server/feed.mjs` aage ki balls padhta hai aur unko scheduled time par bhejta hai. `server/auth.mjs` mein opaque Bearer tokens hain. Public Ask mein SmolLM2 question ka topic choose karta hai. Answer ke saare numbers server recorded balls se calculate karta hai. Tab khula ho tab wicket alerts milte hain.
+
+### Public demo par ye chaar cheezein dikhao
+
+1. **Reconnect.** Browser ka last sequence 71 hai. Server pe 74 aa chuka hai. Socket pehle register hota hai. 72, 73 aur 74 replay hote waqt agar 75 aaye, use queue mein rakhte hain. Replay poora hote hi wohi sequence check 75 ko aage bhejta hai. Code `edge-demo/server/feed.mjs` mein hai.
+2. **Slow replay.** Pehle har page par database query chalti thi. Match ki 247 delivery slots repeat hoti hain. Ab long replay mein ek baar stored fixture padhte hain. `(seq - 1) % 247` se slot milta hai. Absolute sequence aur time alag rehte hain. Ye trick tabhi sahi hai jab fixture repeat ho.
+3. **AI ka guardrail.** `inference.mjs` model ko sirf us ball ke allowed phrases se line banane deta hai. 247 lines pehle generate hoti hain. Live Ask mein topic milta hai, jaise top scorer. Model ke likhe numbers screen par nahi jaate. `edge-demo/src/stats.js` batter ke runs jodta hai. Agar model busy hai, source label scorecard dikhata hai. Unsupported sawaal par refusal milta hai.
+4. **Bug jo mila.** Hosting par /offline.html redirect ho kar /offline banta tha. Browser offline navigation ke liye redirected response reject kar raha tha. Service worker ab HTML ko fresh response mein cache karta hai. Regression test do baar offline reload check karta hai.
+
+**Practice.** Khud test chalao. Bina notes dekhe explain karo ki wide par score badhta hai, legal ball count kyun nahi badhta, aur usi wide par prediction lock kaise lagta hai. AI assistance aur apni testing ke baare mein honestly batao.
 
 **Neeche ka walkthrough MERN version ka hai.** Isko laptop se run karo. Root ke `server` folder mein Express, MongoDB transactions aur JWT hain. Dono ka API contract same hai. Interview mein jis version ka demo do, usi ke files kholo. Public site ki latency ko CI ke local test results se alag batao.
 
