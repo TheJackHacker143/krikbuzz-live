@@ -1,4 +1,4 @@
-const cacheName = 'kb-v3'
+const cacheName = 'kb-v4'
 // On the public host /offline.html redirects to /offline. A redirected
 // response cannot be used directly as the response to a navigation.
 async function cacheOfflinePage(cache) {
@@ -40,6 +40,7 @@ self.addEventListener('activate', (e) =>
   e.waitUntil(
     (async () => {
       await caches.delete('kb-v2')
+      await caches.delete('kb-v3')
       await self.clients.claim()
     })(),
   ),
@@ -58,6 +59,18 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     (async () => {
       const cache = await caches.open(cacheName)
+      if (
+        request.mode === 'navigate' &&
+        url.pathname === '/offline.html' &&
+        url.searchParams.has('saved')
+      ) {
+        const saved = await cache.match('/offline.html')
+        if (saved) return saved
+      }
+      if (url.pathname === '/offline.js') {
+        const script = await cache.match('/offline.js')
+        if (script) return script
+      }
       try {
         const response = await fetch(request)
         if (response.ok && !response.redirected) await cache.put(request, response.clone())
@@ -72,4 +85,18 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('notificationclick', (e) => {
   e.notification.close()
   e.waitUntil(self.clients.openWindow('/'))
+})
+
+self.addEventListener('push', (event) => {
+  if (!event.data) return
+  const { title, body, seq } = event.data.json()
+  if (!Number.isSafeInteger(seq) || typeof title !== 'string' || typeof body !== 'string') return
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      tag: 'ball-' + seq,
+      renotify: false,
+      icon: '/icon-192.png',
+    }),
+  )
 })
